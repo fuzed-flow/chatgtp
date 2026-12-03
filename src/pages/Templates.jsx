@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { supabase } from "@/api/supabaseClient"; 
 import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search, FileStack, Pencil, Trash2, Copy, Image, Upload } from "lucide-react";
+import { Plus, Search, FileStack, Pencil, Trash2, Upload } from "lucide-react";
 import { useNavigate } from "react-router-dom"; 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import LineItemRow from "../components/quotes/LineItemRow"; // ⚡ USES YOUR EXACT COMPONENT
+import QuoteSpreadsheetImportDialog, { SpreadsheetTemplateDownloads } from "../components/quotes/QuoteSpreadsheetImportDialog";
 
 const CATEGORIES = ["Kitchen", "Bathroom", "Basement", "Deck", "Fence", "Flooring", "Painting", "Electrical", "Plumbing", "Custom"];
 
@@ -37,6 +38,7 @@ export default function Templates() {
   const [editingPhase, setEditingPhase] = useState(null);
   const [phaseForm, setPhaseForm] = useState({ template_name: "", description: "", phase_name: "", scope_of_work: "", line_items_json: "[]", is_active: true });
   const [phaseLineItems, setPhaseLineItems] = useState([]);
+  const [phaseImportOpen, setPhaseImportOpen] = useState(false);
   
   const queryClient = useQueryClient();
 
@@ -119,9 +121,19 @@ export default function Templates() {
   const handleSavePhase = async (e) => {
     e.preventDefault();
     const dataToSave = { ...phaseForm, line_items_json: JSON.stringify(phaseLineItems) };
-    if (editingPhase) await updatePhaseMutation.mutateAsync({ id: editingPhase.id, data: dataToSave });
-    else await createPhaseMutation.mutateAsync(dataToSave);
-    setPhaseLineItems([]);
+    try {
+      if (editingPhase) await updatePhaseMutation.mutateAsync({ id: editingPhase.id, data: dataToSave });
+      else await createPhaseMutation.mutateAsync(dataToSave);
+      setPhaseLineItems([]);
+    } catch (error) { toast.error("Could not save the phase template: " + error.message); }
+  };
+
+  const importPhaseSpreadsheet = ({ name, phases }) => {
+    const phase = phases[0];
+    setEditingPhase(null);
+    setPhaseForm({ template_name: name, description: "", phase_name: phase.phase_name, scope_of_work: phase.scope_of_work, line_items_json: "[]", is_active: true });
+    setPhaseLineItems(phase.items);
+    setPhaseDialogOpen(true);
   };
 
   const openNewPhase = () => {
@@ -215,8 +227,12 @@ export default function Templates() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <Input placeholder="Search templates..." value={search} onChange={e => setSearch(e.target.value)} className="pl-10" />
             </div>
-            <Button onClick={() => navigate("/QuoteBuilder?is_template=true")} className="bg-slate-900 hover:bg-slate-800 w-full sm:w-auto"><Plus className="h-4 w-4 mr-2" /> New Template</Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => navigate("/QuoteBuilder?is_template=true&import=spreadsheet")}><Upload className="h-4 w-4 mr-2" /> Import Quote Template</Button>
+              <Button onClick={() => navigate("/QuoteBuilder?is_template=true")} className="bg-slate-900 hover:bg-slate-800"><Plus className="h-4 w-4 mr-2" /> New Template</Button>
+            </div>
           </div>
+          <div className="mb-5"><SpreadsheetTemplateDownloads mode="quote" /></div>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filtered.map(t => (
@@ -251,8 +267,12 @@ export default function Templates() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <Input placeholder="Search phase templates..." value={search} onChange={e => setSearch(e.target.value)} className="pl-10" />
             </div>
-            <Button onClick={openNewPhase} className="bg-amber-500 hover:bg-amber-600 w-full sm:w-auto"><Plus className="h-4 w-4 mr-2" /> New Phase Template</Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => setPhaseImportOpen(true)}><Upload className="h-4 w-4 mr-2" /> Import Phase Template</Button>
+              <Button onClick={openNewPhase} className="bg-amber-500 hover:bg-amber-600"><Plus className="h-4 w-4 mr-2" /> New Phase Template</Button>
+            </div>
           </div>
+          <div className="mb-5"><SpreadsheetTemplateDownloads mode="phase" /></div>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredPhases.map(t => (
@@ -285,6 +305,8 @@ export default function Templates() {
           {filteredPhases.length === 0 && <EmptyState icon={FileStack} title="No phase templates yet" description="Create reusable phase/room templates" />}
         </TabsContent>
       </Tabs>
+
+      <QuoteSpreadsheetImportDialog open={phaseImportOpen} onOpenChange={setPhaseImportOpen} mode="phase" onImport={importPhaseSpreadsheet} actionLabel="Continue to Phase Editor" />
 
       {/* Quote Template Details Dialog */}
       <Dialog open={dialogOpen} onOpenChange={(v) => { setDialogOpen(v); if (!v) setEditing(null); }}>
@@ -391,7 +413,7 @@ export default function Templates() {
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={phaseForm.is_active} onChange={e => setPhaseForm({...phaseForm, is_active: e.target.checked})} className="rounded" /> Active Phase Template</label>
               <div className="flex gap-2">
                 <Button type="button" variant="outline" onClick={() => setPhaseDialogOpen(false)}>Cancel</Button>
-                <Button type="submit" className="bg-amber-500 hover:bg-amber-600 font-bold text-slate-900">{editingPhase ? "Update Template" : "Save Template"}</Button>
+                <Button type="submit" disabled={createPhaseMutation.isPending || updatePhaseMutation.isPending} className="bg-amber-500 hover:bg-amber-600 font-bold text-slate-900">{createPhaseMutation.isPending || updatePhaseMutation.isPending ? "Saving..." : editingPhase ? "Update Template" : "Save Template"}</Button>
               </div>
             </div>
           </form>
