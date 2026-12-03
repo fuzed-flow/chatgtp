@@ -13,6 +13,7 @@
     "test:notifications": "node --test tests/notifications/*.test.mjs",
     "test:help": "node --test tests/help-center/*.test.mjs",
     "test:search": "node --test tests/global-search/*.test.mjs",
+    "test:quote-import": "node --test tests/quote-import/*.test.mjs",
     "test:unsaved": "node --test tests/unsaved-changes/*.test.mjs",
     "test:sales-performance": "node --test tests/sales-performance/*.test.mjs"
   },
@@ -57,6 +58,7 @@
     "cmdk": "^1.0.0",
     "date-fns": "^3.6.0",
     "embla-carousel-react": "^8.5.2",
+    "exceljs": "4.4.0",
     "framer-motion": "^11.16.4",
     "html2canvas": "^1.4.1",
     "input-otp": "^1.4.2",

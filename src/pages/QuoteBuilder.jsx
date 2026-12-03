@@ -7,6 +7,7 @@ import { ArrowLeft, Plus, Trash2, Save, Send, CheckCircle, FolderKanban, Image, 
 import { Button } from "@/components/ui/button";
 import CreateClientDialog from "../components/quotes/CreateClientDialog";
 import PhaseCard from "../components/quotes/PhaseCard";
+import QuoteSpreadsheetImportDialog from "../components/quotes/QuoteSpreadsheetImportDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
@@ -88,6 +89,8 @@ export default function QuoteBuilder() {
 
   const [showTemplateDialog, setShowTemplateDialog] = useState(false);
   const [showImportQuoteTemplateDialog, setShowImportQuoteTemplateDialog] = useState(false);
+  const [spreadsheetImportOpen, setSpreadsheetImportOpen] = useState(params.get("import") === "spreadsheet");
+  const [spreadsheetImportMode, setSpreadsheetImportMode] = useState("quote");
   
   const [showSavePhaseTemplateDialog, setShowSavePhaseTemplateDialog] = useState(false);
   const [phaseIndexToSave, setPhaseIndexToSave] = useState(null); 
@@ -403,6 +406,15 @@ export default function QuoteBuilder() {
       phase_name: `Phase ${current.length + 1}`, scope_of_work: "", show_scope_to_client: true, internal_notes: "",
       photos: [], sort_order: current.length, is_optional: false, items: []
     }]));
+  };
+
+  const importSpreadsheet = ({ name, phases: importedPhases }) => {
+    setPhases(current => normalizePhaseOrder([...current, ...importedPhases]));
+    if (!localTitle.trim()) {
+      setLocalTitle(name);
+      setForm(current => ({ ...current, title: name }));
+    }
+    toast.success(`Added ${importedPhases.length} phase(s). Review and save to keep the imported items.`);
   };
 
   const addPhaseFromTemplate = (template) => {
@@ -1945,6 +1957,8 @@ export default function QuoteBuilder() {
         )}
       </div>
 
+      <QuoteSpreadsheetImportDialog open={spreadsheetImportOpen} onOpenChange={setSpreadsheetImportOpen} mode={spreadsheetImportMode} onImport={importSpreadsheet} />
+
       <Dialog open={showTemplateDialog} onOpenChange={setShowTemplateDialog}>
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Add Phase/Room</DialogTitle></DialogHeader>
@@ -1955,6 +1969,9 @@ export default function QuoteBuilder() {
                 <p className="font-semibold">Blank Phase</p>
                 <p className="text-xs text-slate-500">Start from scratch</p>
               </div>
+            </Button>
+            <Button variant="outline" className="w-full justify-start h-auto py-3 px-4" onClick={() => { setShowTemplateDialog(false); setSpreadsheetImportMode("phase"); setSpreadsheetImportOpen(true); }}>
+              <Upload className="h-4 w-4 mr-2" /> Import Phase from Excel / CSV
             </Button>
             {phaseTemplates.length > 0 ? (
               <>
@@ -2017,6 +2034,9 @@ export default function QuoteBuilder() {
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Import Full Quote Template</DialogTitle></DialogHeader>
           <div className="space-y-3">
+            <Button variant="outline" className="w-full justify-start h-auto py-3 px-4" onClick={() => { setShowImportQuoteTemplateDialog(false); setSpreadsheetImportMode("quote"); setSpreadsheetImportOpen(true); }}>
+              <Upload className="h-4 w-4 mr-2" /> Upload Excel / CSV
+            </Button>
             <p className="text-sm text-slate-600">Import all phases, line items, and settings from a saved quote template:</p>
             {quoteTemplates.length > 0 ? (
               <div className="space-y-2">
