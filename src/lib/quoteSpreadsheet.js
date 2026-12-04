@@ -1,4 +1,5 @@
 import Papa from 'papaparse';
+import { loadSpreadsheetRuntime } from './spreadsheetRuntime.js';
 
 export const IMPORT_LIMITS = { bytes: 10 * 1024 * 1024, rows: 2000, columns: 100, phases: 100 };
 export const IMPORT_FIELDS = [
@@ -74,10 +75,14 @@ async function readFile(file, type) {
   });
 }
 
+let excelPromise;
 async function loadExcel() {
   // Use the browser bundle and load it only for Excel uploads/downloads.
-  const module = await import('exceljs/dist/exceljs.min.js');
-  return module.default || module;
+  if (!excelPromise) {
+    excelPromise = loadSpreadsheetRuntime(() => import('exceljs/dist/exceljs.min.js'))
+      .catch(error => { excelPromise = null; throw error; });
+  }
+  return excelPromise;
 }
 
 export async function readQuoteSpreadsheet(file) {
