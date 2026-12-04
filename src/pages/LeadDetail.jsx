@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Link, useNavigate } from "react-router-dom";
 import StatusBadge from "../components/shared/StatusBadge";
 import CrmNotesFeed from "../components/shared/CrmNotesFeed";
+import CopyButton from "../components/shared/CopyButton";
 import { format, parseISO, isValid } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -524,9 +525,12 @@ export default function LeadDetail() {
               <div className="bg-white p-2 rounded-lg border border-slate-200 shadow-sm shrink-0">
                 <Mail className="h-4 w-4 text-blue-500" />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Email</p>
-                <p className="text-sm font-semibold text-slate-800 truncate" title={lead.contact_email}>{lead.contact_email}</p>
+                <div className="flex items-start gap-1">
+                  <p className="min-w-0 flex-1 text-sm font-semibold text-slate-800 [overflow-wrap:anywhere]">{lead.contact_email}</p>
+                  <CopyButton value={lead.contact_email} label="email" />
+                </div>
               </div>
             </div>
           )}
@@ -536,9 +540,12 @@ export default function LeadDetail() {
               <div className="bg-white p-2 rounded-lg border border-slate-200 shadow-sm shrink-0">
                 <Phone className="h-4 w-4 text-emerald-500" />
               </div>
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Phone</p>
-                <p className="text-sm font-semibold text-slate-800">{lead.contact_phone}</p>
+                <div className="flex items-start gap-1">
+                  <p className="min-w-0 flex-1 text-sm font-semibold text-slate-800 [overflow-wrap:anywhere]">{lead.contact_phone}</p>
+                  <CopyButton value={lead.contact_phone} label="phone number" />
+                </div>
               </div>
             </div>
           )}
@@ -578,9 +585,12 @@ export default function LeadDetail() {
             <p className="text-sm font-medium text-slate-700 bg-slate-50 border border-slate-100 px-3 py-1.5 rounded-lg inline-block">{users.find(user => user.id === lead.assigned_to)?.full_name || lead.assigned_to || "Unassigned"}</p>
           </div>
           {lead.site_address && (
-            <div className="sm:col-span-2 lg:col-span-1">
+            <div className="min-w-0 sm:col-span-2 lg:col-span-1">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 block">Site Address</p>
-              <p className="text-sm font-medium text-slate-700 bg-slate-50 border border-slate-100 px-3 py-1.5 rounded-lg">{lead.site_address}</p>
+              <div className="flex items-start gap-1 bg-slate-50 border border-slate-100 px-3 py-1.5 rounded-lg">
+                <p className="min-w-0 flex-1 text-sm font-medium text-slate-700 [overflow-wrap:anywhere]">{lead.site_address}</p>
+                <CopyButton value={lead.site_address} label="site address" />
+              </div>
             </div>
           )}
         </div>
@@ -602,13 +612,19 @@ export default function LeadDetail() {
             <div className="mt-4 space-y-4 animate-in slide-in-from-top-2 fade-in duration-200">
               {lead.description && (
                 <div>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 block">Description</p>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Description</p>
+                    <CopyButton value={lead.description} label="description" />
+                  </div>
                   <p className="text-sm font-medium text-slate-700 leading-relaxed bg-slate-50/50 p-4 rounded-xl border border-slate-100">{lead.description}</p>
                 </div>
               )}
               {lead.notes && (
                 <div>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 block">Notes</p>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Notes</p>
+                    <CopyButton value={lead.notes} label="internal notes" />
+                  </div>
                   <p className="text-sm font-medium text-slate-700 whitespace-pre-wrap leading-relaxed bg-amber-50/30 p-4 rounded-xl border border-amber-100/50">{lead.notes}</p>
                 </div>
               )}
