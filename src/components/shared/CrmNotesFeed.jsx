@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import CopyButton from "@/components/shared/CopyButton";
 
 const CATEGORIES = [
   { value: "General", icon: MessageSquare, color: "text-slate-600 bg-slate-100 border-slate-200" },
@@ -184,14 +185,17 @@ export default function CrmNotesFeed({ relatedType, relatedId }) {
                       </span>
                     </div>
                     {!editing ? (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="h-8 w-8"><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => togglePin.mutate(note)}><Pin className="mr-2 h-4 w-4" />{note.is_pinned ? "Unpin note" : "Pin to top"}</DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => { setEditingId(note.id); setEditForm({ content: note.content, category: note.category || "General" }); }}><Edit2 className="mr-2 h-4 w-4" />Edit note</DropdownMenuItem>
-                          <DropdownMenuItem className="text-red-600" onClick={() => { if (window.confirm("Delete this note?")) deleteNote.mutate(note.id); }}><Trash2 className="mr-2 h-4 w-4" />Delete note</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <CopyButton value={note.content} label="note" />
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="h-8 w-8"><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => togglePin.mutate(note)}><Pin className="mr-2 h-4 w-4" />{note.is_pinned ? "Unpin note" : "Pin to top"}</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => { setEditingId(note.id); setEditForm({ content: note.content, category: note.category || "General" }); }}><Edit2 className="mr-2 h-4 w-4" />Edit note</DropdownMenuItem>
+                            <DropdownMenuItem className="text-red-600" onClick={() => { if (window.confirm("Delete this note?")) deleteNote.mutate(note.id); }}><Trash2 className="mr-2 h-4 w-4" />Delete note</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     ) : null}
                   </div>
 

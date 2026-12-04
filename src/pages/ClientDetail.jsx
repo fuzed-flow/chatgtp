@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import StatusBadge from "../components/shared/StatusBadge";
 import CrmNotesFeed from "../components/shared/CrmNotesFeed";
+import CopyButton from "../components/shared/CopyButton";
 import { format, parseISO, isValid } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
@@ -487,9 +488,12 @@ export default function ClientDetail() {
               <div className="bg-white p-2 rounded-lg border border-slate-200 shadow-sm shrink-0">
                 <Mail className="h-4 w-4 text-blue-500" />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Email</p>
-                <p className="text-sm font-semibold text-slate-800 truncate" title={client.email}>{client.email}</p>
+                <div className="flex items-start gap-1">
+                  <p className="min-w-0 flex-1 text-sm font-semibold text-slate-800 [overflow-wrap:anywhere]">{client.email}</p>
+                  <CopyButton value={client.email} label="email" />
+                </div>
               </div>
             </div>
           )}
@@ -499,9 +503,12 @@ export default function ClientDetail() {
               <div className="bg-white p-2 rounded-lg border border-slate-200 shadow-sm shrink-0">
                 <Phone className="h-4 w-4 text-emerald-500" />
               </div>
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Phone</p>
-                <p className="text-sm font-semibold text-slate-800">{client.phone}</p>
+                <div className="flex items-start gap-1">
+                  <p className="min-w-0 flex-1 text-sm font-semibold text-slate-800 [overflow-wrap:anywhere]">{client.phone}</p>
+                  <CopyButton value={client.phone} label="phone number" />
+                </div>
               </div>
             </div>
           )}
@@ -511,9 +518,12 @@ export default function ClientDetail() {
               <div className="bg-white p-2 rounded-lg border border-slate-200 shadow-sm shrink-0">
                 <Building2 className="h-4 w-4 text-amber-500" />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Billing Address</p>
-                <p className="text-sm font-semibold text-slate-800 truncate" title={client.billing_address}>{client.billing_address}</p>
+                <div className="flex items-start gap-1">
+                  <p className="min-w-0 flex-1 text-sm font-semibold text-slate-800 [overflow-wrap:anywhere]">{client.billing_address}</p>
+                  <CopyButton value={client.billing_address} label="billing address" />
+                </div>
               </div>
             </div>
           )}
@@ -523,9 +533,12 @@ export default function ClientDetail() {
               <div className="bg-white p-2 rounded-lg border border-slate-200 shadow-sm shrink-0">
                 <MapPin className="h-4 w-4 text-purple-500" />
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Site Address</p>
-                <p className="text-sm font-semibold text-slate-800 truncate" title={client.site_address}>{client.site_address}</p>
+                <div className="flex items-start gap-1">
+                  <p className="min-w-0 flex-1 text-sm font-semibold text-slate-800 [overflow-wrap:anywhere]">{client.site_address}</p>
+                  <CopyButton value={client.site_address} label="site address" />
+                </div>
               </div>
             </div>
           )}
@@ -547,8 +560,9 @@ export default function ClientDetail() {
           {descExpanded && (
             <div className="mt-4 space-y-4 animate-in slide-in-from-top-2 fade-in duration-200">
               {client.notes ? (
-                <div>
-                  <p className="text-sm font-medium text-slate-700 whitespace-pre-wrap leading-relaxed bg-amber-50/30 p-4 rounded-xl border border-amber-100/50">{client.notes}</p>
+                <div className="flex items-start gap-2 bg-amber-50/30 p-4 rounded-xl border border-amber-100/50">
+                  <p className="min-w-0 flex-1 text-sm font-medium text-slate-700 whitespace-pre-wrap break-words leading-relaxed">{client.notes}</p>
+                  <CopyButton value={client.notes} label="internal notes" />
                 </div>
               ) : (
                 <p className="text-sm italic text-slate-400 pl-1">No internal notes provided.</p>
