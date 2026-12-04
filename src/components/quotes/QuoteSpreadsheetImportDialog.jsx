@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { IMPORT_FIELDS, buildQuoteSpreadsheetImport, downloadQuoteImportTemplate, getSheetTable, readQuoteSpreadsheet, suggestColumnMapping, suggestHeaderRow } from '@/lib/quoteSpreadsheet';
+import { EXCEL_RUNTIME_ERROR_CODE } from '@/lib/spreadsheetRuntime';
 
 const formatNumber = value => value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const selectClass = 'h-10 w-full min-w-0 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900';
@@ -16,7 +17,7 @@ export function SpreadsheetTemplateDownloads({ mode = 'quote' }) {
     setError('');
     setDownloading(format);
     try { await downloadQuoteImportTemplate(mode, format); }
-    catch { setError('The template could not be downloaded. Please try again.'); }
+    catch (issue) { setError(issue?.code === EXCEL_RUNTIME_ERROR_CODE ? issue.message : 'The template could not be downloaded. Please try again.'); }
     finally { setDownloading(''); }
   };
   return (
