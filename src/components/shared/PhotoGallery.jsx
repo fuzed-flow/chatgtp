@@ -184,10 +184,12 @@ export default function PhotoGallery({
               multiple 
               className="hidden" 
               onChange={(e) => {
-                if (e.target.files?.length) onUpload(e.target.files);
+                const files = Array.from(e.currentTarget.files ?? []);
+                e.currentTarget.value = "";
+                if (files.length && !isUploading) onUpload(files);
               }} 
             />
-            <Button 
+            <Button type="button"
               variant="outline" 
               size="sm" 
               className="font-bold border-slate-300 shadow-sm w-full sm:w-auto" 
