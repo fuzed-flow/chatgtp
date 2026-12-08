@@ -145,9 +145,19 @@ export default function QuoteBuilder() {
     queryKey: ["phase-templates", companyId], enabled: !!companyId,
     queryFn: async () => { const { data } = await supabase.from("phase_templates").select("*").eq("company_id", companyId).eq("is_active", true); return data || []; } 
   });
-  const { data: quoteTemplates = [], isFetched: quoteTemplatesFetched, error: quoteTemplatesLoadError } = useQuery({
+  const { data: quoteTemplates = [] } = useQuery({
     queryKey: ["quote-templates-list", companyId], enabled: !!companyId,
-    queryFn: async () => { const { data, error } = await supabase.from("quotes").select("*").eq("company_id", companyId).eq("is_template", true); if (error) throw error; return data || []; }
+    queryFn: async () => { const { data, error } = await supabase.from("quotes").select("id, title").eq("company_id", companyId).eq("is_template", true); if (error) throw error; return data || []; }
+  });
+  const { data: selectedTemplate, error: selectedTemplateLoadError } = useQuery({
+    queryKey: ["quote-template-detail", companyId, templateId],
+    enabled: !!companyId && !!templateId && !quoteId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("quotes").select("*")
+        .eq("company_id", companyId).eq("is_template", true).eq("id", templateId).single();
+      if (error) throw error;
+      return data;
+    },
   });
   const { data: companyResources = [], isLoading: loadingResources } = useQuery({ 
     queryKey: ["company_resources", companyId], enabled: !!companyId,
@@ -309,17 +319,19 @@ export default function QuoteBuilder() {
         try { hydratePdfSettings(JSON.parse(existingQuote.pdf_customization_settings_json)); } catch (e) {}
       }
     } else if (templateId && !quoteId && hydratedTemplateId.current !== templateId) {
-      const template = quoteTemplates.find(t => t.id === templateId);
+      const template = selectedTemplate;
       if (template) {
         hydratedTemplateId.current = templateId;
         hydrateLocalTitle(template.title || ""); hydrateLocalOverallScope(template.overall_scope || "");
         hydrateLocalClientMessage(template.client_message || ""); hydrateLocalTerms(template.terms || "");
+        hydrateLocalNotes(template.notes || "");
         hydrateForm(prev => ({
           ...prev, title: template.title || "", issue_date: format(new Date(), "yyyy-MM-dd"),
-          overall_scope: template.overall_scope || "", client_message: template.client_message || "", terms: template.terms || "",
+          notes: template.notes || "", overall_scope: template.overall_scope || "", client_message: template.client_message || "", terms: template.terms || "",
           show_overall_scope: template.show_overall_scope !== false, deposit_amount: template.deposit_amount || 0,
           discount_amount: template.discount_amount || 0, discount_type: template.discount_type || "fixed",
-          discount_percentage: template.discount_percentage || 0, has_payment_schedule: template.has_payment_schedule || false,
+          discount_percentage: template.discount_percentage || 0, show_discount_amount: Boolean(template.show_discount_amount),
+          has_payment_schedule: template.has_payment_schedule || false,
           hero_image_url: template.hero_image_url || "", end_photos: template.end_photos || [], documents: template.documents || [],
           margin: template.margin ?? 0, margin_adjustment_type: template.margin_adjustment_type || "none"
         }));
@@ -328,7 +340,7 @@ export default function QuoteBuilder() {
         }
       }
     }
-  }, [existingQuote, templateId, quoteTemplates]);
+  }, [existingQuote, quoteId, templateId, selectedTemplate]);
 
   useEffect(() => {
     if (quoteId && scheduleFetched && !scheduleLoadError && !hasLoadedSchedule.current) {
@@ -737,12 +749,12 @@ export default function QuoteBuilder() {
   // 4. AUTO DEPOSIT EFFECT
   useEffect(() => {
     // If it's a new quote and they haven't manually locked the deposit, auto-calc it!
-    if (!manualDeposit && grandTotal > 0 && !existingQuote) {
+    if (!manualDeposit && grandTotal > 0 && !existingQuote && !templateId) {
        const defaultDepPct = settings?.default_deposit ?? 0;
        const autoDeposit = parseFloat((grandTotal * (defaultDepPct / 100)).toFixed(2));
        hydrateForm(prev => ({ ...prev, deposit_amount: autoDeposit }));
     }
-  }, [grandTotal, manualDeposit, settings?.default_deposit, existingQuote]);
+  }, [grandTotal, manualDeposit, settings?.default_deposit, existingQuote, templateId]);
 
   const paymentScheduleTotal = paymentScheduleItems.reduce((sum, item) => {
     if (item.amount_type === "percentage") return sum + (grandTotal * safeNum(item.percentage) / 100);
@@ -997,6 +1009,7 @@ export default function QuoteBuilder() {
       await queryClient.invalidateQueries({ queryKey: ["quote", savedQuoteId] });
       await queryClient.invalidateQueries({ queryKey: ["quotes_lookup", companyId] });
       await queryClient.invalidateQueries({ queryKey: ["quote-templates-list"] });
+      if (quoteData.is_template) await queryClient.invalidateQueries({ queryKey: ["quote-template-detail", companyId] });
       await queryClient.invalidateQueries({ queryKey: ["quote-phases", savedQuoteId] });
       await queryClient.invalidateQueries({ queryKey: ["quote-items", savedQuoteId] });
 
@@ -1400,9 +1413,8 @@ export default function QuoteBuilder() {
     );
   };
 
-  const missingTemplate = templateId && !quoteId && quoteTemplatesFetched && !quoteTemplates.some(template => template.id === templateId);
   const initialLoadError = quoteLoadError || phasesLoadError || itemsLoadError || scheduleLoadError ||
-    (templateId && !quoteId && (quoteTemplatesLoadError || templatePhasesLoadError || templateItemsLoadError || templateScheduleLoadError || missingTemplate));
+    (templateId && !quoteId && (selectedTemplateLoadError || templatePhasesLoadError || templateItemsLoadError || templateScheduleLoadError));
   if ((quoteId || templateId) && (isDocumentLoading || initialLoadError) && !saveInFlight.current && !isDirty) {
     return (
       <div className="min-h-full bg-slate-50 p-6" role="status">
