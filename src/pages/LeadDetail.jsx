@@ -105,7 +105,6 @@ export default function LeadDetail() {
   const [viewingPhotoIndex, setViewingPhotoIndex] = useState(null);
 
   // Photo Uploader States (Safely inside the component now!)
-  const photoInputRef = React.useRef(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   React.useEffect(() => {
@@ -284,47 +283,71 @@ export default function LeadDetail() {
   });
   
   // --- HANDLERS ---
- const handlePhotoUpload = async (e) => {
-    const files = Array.from(e.target.files);
-    if (!files.length) return;
+  const updateLeadPhotos = async (changePhotos) => {
+    const queryKey = ["lead", companyId, leadId];
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data, error } = await supabase.from("leads")
+        .select("photos").eq("id", leadId).eq("company_id", companyId).single();
+      if (error) throw error;
+
+      const photos = changePhotos(data.photos ?? []);
+      const update = supabase.from("leads").update({ photos })
+        .eq("id", leadId).eq("company_id", companyId);
+      const unchanged = data.photos === null
+        ? update.is("photos", null)
+        : update.eq("photos", JSON.stringify(data.photos));
+      const { data: saved, error: saveError } = await unchanged.select("photos").maybeSingle();
+      if (saveError) throw saveError;
+      if (saved) {
+        await queryClient.cancelQueries({ queryKey });
+        queryClient.setQueryData(queryKey, current => current && { ...current, photos: saved.photos });
+        await queryClient.invalidateQueries({ queryKey });
+        return;
+      }
+    }
+    throw new Error("The photo list changed while saving. Please try again.");
+  };
+
+  const handlePhotoUpload = async (files) => {
     setUploadingPhoto(true);
-    
+    const uploaded = [];
+    const failed = [];
+    const bucket = supabase.storage.from("lead_files");
+
     try {
-      const uploadedUrls = [];
       for (const file of files) {
-        const fileExt = file.name.split('.').pop();
-        const fileName = `${lead.id}/photo-${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-
-        // Fixed: Changed bucket name from 'leads' to 'lead_files'
-        const { error: uploadError } = await supabase.storage.from('lead_files').upload(fileName, file);
-        if (uploadError) throw uploadError;
-
-        // Fixed: Changed bucket name from 'leads' to 'lead_files'
-        const { data: { publicUrl } } = supabase.storage.from('lead_files').getPublicUrl(fileName);
-        uploadedUrls.push(publicUrl);
+        const fileExt = file.name.split(".").pop();
+        const path = `${leadId}/photo-${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+        try {
+          const { error } = await bucket.upload(path, file);
+          if (error) throw error;
+          const { data: { publicUrl } } = bucket.getPublicUrl(path);
+          uploaded.push(publicUrl);
+        } catch (error) {
+          failed.push(`${file.name} (${error.message})`);
+        }
       }
 
-      // Update the Lead record with the new combined photo array
-      const currentPhotos = lead.photos || [];
-      const updatedPhotos = [...currentPhotos, ...uploadedUrls];
-      
-      await updateMutation.mutateAsync({ id: lead.id, data: { photos: updatedPhotos } });
-      toast.success("Photo(s) uploaded successfully");
-      
+      if (uploaded.length) {
+        await updateLeadPhotos(photos => [...uploaded, ...photos]);
+        toast.success(`Saved ${uploaded.length} photo(s)`);
+      }
     } catch (error) {
-      toast.error("Failed to upload photos: " + error.message);
+      toast.error(`Could not save photos to this lead: ${error.message}`);
     } finally {
+      if (failed.length) toast.error(`Could not upload: ${failed.join(", ")}`);
       setUploadingPhoto(false);
-      e.target.value = "";
     }
   };
 
   const removePhoto = async (photoUrlToRemove) => {
-    if(!window.confirm("Delete this photo?")) return;
-    const currentPhotos = lead.photos || [];
-    const updatedPhotos = currentPhotos.filter(url => url !== photoUrlToRemove);
-    await updateMutation.mutateAsync({ id: lead.id, data: { photos: updatedPhotos } });
-    toast.success("Photo removed");
+    if (!window.confirm("Delete this photo?")) return;
+    try {
+      await updateLeadPhotos(photos => photos.filter(url => url !== photoUrlToRemove));
+      toast.success("Photo removed");
+    } catch (error) {
+      toast.error(`Could not remove photo: ${error.message}`);
+    }
   };
 
   const handleEdit = () => {
@@ -782,7 +805,7 @@ export default function LeadDetail() {
           title="Lead Photos"
           photos={(lead?.photos || []).map((url, i) => ({ id: url, url: url, name: `Photo ${i+1}` }))}
           isUploading={uploadingPhoto}
-          onUpload={(files) => handlePhotoUpload({ target: { files } })} // Adapt to your existing handler
+          onUpload={handlePhotoUpload}
           onDelete={(photo) => removePhoto(photo.url)}
         />
 
