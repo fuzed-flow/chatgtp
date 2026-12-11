@@ -373,74 +373,61 @@ export async function generateQuotePDF(quote, client, phases, items, organizatio
       const hasPhoto = !!item.photo_url;
       const photoSize = 12;
       const textStartX = hasPhoto ? margin + photoSize + 4 : margin;
-      const maxDescWidth = pageWidth - margin - textStartX - 70; 
-
-      doc.setFontSize(8.5);
-      doc.setFont(undefined, 'normal');
-      const descLines = item.description ? doc.splitTextToSize(item.description, maxDescWidth) : [];
-      
-      const initialSpaceNeeded = Math.max(10, hasPhoto ? photoSize + 2 : 0);
-      checkPageBreak(initialSpaceNeeded, true);
-
-      if (hasPhoto && imageCache[item.photo_url]) {
-        doc.addImage(imageCache[item.photo_url], 'JPEG', margin, yPos - 3, photoSize, photoSize);
-      }
-
+      const right = pageWidth - margin;
+      const quantity = `${item.quantity || 1} ${item.unit || ''}`.trim();
+      const price = quoteMoney(item.unit_price || 0);
+      const total = quoteMoney(itemTotal);
       doc.setFontSize(9);
       doc.setFont(undefined, 'bold');
-      doc.setTextColor(...colors.primary);
-      doc.text(itemLabel, textStartX, yPos);
-
+      let leftEdge = right - Math.max(30, doc.getTextWidth(total));
       if (showItemPrices) {
         doc.setFontSize(8.5);
         doc.setFont(undefined, 'normal');
-        doc.setTextColor(...colors.text);
-        doc.text(`${item.quantity || 1} ${item.unit || ''}`.trim(), pageWidth - margin - 65, yPos, { align: 'right' });
-        doc.text(quoteMoney(item.unit_price || 0), pageWidth - margin - 35, yPos, { align: 'right' });
+        leftEdge = Math.min(leftEdge, right - 65 - doc.getTextWidth(quantity),
+          right - 35 - doc.getTextWidth(price));
       }
+      const width = Math.max(20, leftEdge - textStartX - 4);
+      doc.setFontSize(9);
       doc.setFont(undefined, 'bold');
-      doc.text(quoteMoney(itemTotal), pageWidth - margin, yPos, { align: 'right' });
+      const names = doc.splitTextToSize(String(itemLabel || ''), width);
+      doc.setFontSize(7.5);
+      doc.setFont(undefined, 'normal');
+      const descriptions = item.description ? doc.splitTextToSize(item.description, width) : [];
 
-      let itemY = yPos + 4;
-      
-      if (descLines.length > 0) {
-        doc.setFontSize(7.5);
-        doc.setFont(undefined, 'normal');
-        doc.setTextColor(...colors.lightText);
-        
-        for (let i = 0; i < descLines.length; i++) {
-          if (itemY > bottomLimit) {
-            doc.addPage();
-            yPos = margin + 10;
-            
-            doc.setFontSize(8);
-            doc.setFont(undefined, 'bold');
-            doc.setTextColor(...colors.lightText);
-            doc.text('DESCRIPTION (Cont.)', margin, yPos);
-            if (showItemPrices) {
-              doc.text('QTY', pageWidth - margin - 65, yPos, { align: 'right' });
-              doc.text('PRICE', pageWidth - margin - 35, yPos, { align: 'right' });
-            }
-            doc.text('TOTAL', pageWidth - margin, yPos, { align: 'right' });
-            
-            yPos += 3;
-            doc.setDrawColor(...colors.border);
-            doc.setLineWidth(0.3);
-            doc.line(margin, yPos, pageWidth - margin, yPos);
-            yPos += 5;
-            itemY = yPos;
-            
-            doc.setFontSize(7.5);
-            doc.setFont(undefined, 'normal');
-            doc.setTextColor(...colors.lightText);
-          }
-          
-          doc.text(descLines[i], textStartX, itemY);
-          itemY += 3.5;
-        }
+      const headingHeight = Math.max(10, hasPhoto ? photoSize + 2 : 0,
+        names.length * 4 + (descriptions.length ? 4 : 0));
+      checkPageBreak(headingHeight <= bottomLimit - margin - 18 ? headingHeight : 14, true);
+      if (hasPhoto && imageCache[item.photo_url]) {
+        doc.addImage(imageCache[item.photo_url], 'JPEG', margin, yPos - 3, photoSize, photoSize);
       }
+      let photoBottom = hasPhoto ? yPos + photoSize : 0;
+      doc.setTextColor(...colors.text);
+      doc.setFontSize(8.5);
+      doc.setFont(undefined, 'normal');
+      if (showItemPrices) {
+        doc.text(quantity, right - 65, yPos, { align: 'right' });
+        doc.text(price, right - 35, yPos, { align: 'right' });
+      }
+      doc.setFontSize(9);
+      doc.setFont(undefined, 'bold');
+      doc.text(total, right, yPos, { align: 'right' });
 
-      yPos = Math.max(yPos + (hasPhoto ? photoSize : 0), itemY + 2);
+      const drawLines = (lines, size, style, color, spacing) => {
+        for (const line of lines) {
+          if (yPos > bottomLimit) {
+            checkPageBreak(0, true);
+            photoBottom = 0;
+          }
+          doc.setFontSize(size);
+          doc.setFont(undefined, style);
+          doc.setTextColor(...color);
+          doc.text(line, textStartX, yPos);
+          yPos += spacing;
+        }
+      };
+      drawLines(names.length ? names : [''], 9, 'bold', colors.primary, 4);
+      drawLines(descriptions, 7.5, 'normal', colors.lightText, 3.5);
+      yPos = Math.max(photoBottom, yPos + 2);
     }
     yPos += 4;
   }
