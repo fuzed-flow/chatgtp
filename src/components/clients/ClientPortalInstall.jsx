@@ -63,6 +63,7 @@ export default function ClientPortalInstall({ company, clientId, token }) {
         <ol className="list-decimal space-y-3 pl-5 text-sm text-slate-700">
           {platform === 'ios' ? <><li>Open this portal link in Safari.</li><li>Tap Share, then Add to Home Screen.</li><li>Name it “{name}” and tap Add.</li></> : platform === 'android' ? <><li>Open this portal link in Chrome.</li><li>Open the three-dot menu, then choose Install app or Add to Home screen.</li><li>Confirm the name “{name}” and tap Add or Install.</li></> : <><li>Open this portal link in Chrome or Microsoft Edge.</li><li>Choose Install from the address bar, or open the browser menu and look for Install app.</li><li>If installation is unavailable, bookmark this page as “{name}” for quick access.</li></>}
         </ol>
+        <p className="text-xs text-slate-500">If an older shortcut opens a subscription screen, remove that shortcut and add this portal again.</p>
         <p className="text-xs text-slate-500">Your portal shortcut keeps your private access link. Add it only on your own device.</p>
       </DialogContent>
     </Dialog>
