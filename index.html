@@ -11,8 +11,10 @@
     <meta name="apple-mobile-web-app-title" content="FuzedFlow" />
     <title>Fuzed Flow</title>
     <link rel="icon" type="image/png" sizes="32x32" href="/fuzedflow-favicon-32.png" />
-    <link rel="manifest" href="/manifest.json" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/fuzedflow-apple-touch-icon.png" />
+    <link rel="manifest" data-app-href="/manifest.json" />
+    <link rel="apple-touch-icon" sizes="180x180" data-app-href="/fuzedflow-apple-touch-icon.png" />
+    <!-- Select installation metadata before Safari or React loads the main app. -->
+    <script src="/app-install-metadata.js"></script>
   </head>
   <body>
     <div id="root"></div>
