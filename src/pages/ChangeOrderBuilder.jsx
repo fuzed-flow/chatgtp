@@ -23,6 +23,7 @@ import { useDocumentChanges, useDocumentState } from "@/hooks/useDocumentChanges
 import UnsavedChangesGuard from "@/components/shared/UnsavedChangesGuard";
 import { normalizePhaseOrder } from "@/lib/phaseOrdering";
 import { validateProjectPhotoUpload } from "@/lib/projectPhotoLimits";
+import { convertChangeOrderToInvoice } from "@/lib/changeOrderInvoiceConversion";
 
 const safeNum = (val) => {
   const num = Number(val);
@@ -66,6 +67,8 @@ export default function ChangeOrderBuilder() {
 
   const [phases, setPhases, hydratePhases] = useDocumentState([], markDirty);
   const [saving, setSaving] = useState(false);
+  const [converting, setConverting] = useState(false);
+  const convertingRef = useRef(false);
   const savingRef = useRef(false);
   const pendingCounterUpdate = useRef(null);
   const hasLoadedDocument = useRef(null);
@@ -403,7 +406,7 @@ export default function ChangeOrderBuilder() {
   const grandTotal = effectiveSubtotal + grandTax;
 
   const handleSave = async (newStatus = null, skipToast = false, expectedStatus = null) => {
-    if (savingRef.current) return null;
+    if (savingRef.current || convertingRef.current) return null;
     if (documentLoading) {
       if (documentLoadFailed) toast.error("The change order could not be loaded. Please retry before saving.");
       else toast.info("Please wait for the change order to finish loading before saving.");
@@ -656,6 +659,34 @@ export default function ChangeOrderBuilder() {
     window.open(`/ChangeOrderView?id=${idToPreview}`, '_blank');
   };
 
+  const handleConvertToInvoice = async () => {
+    if (convertingRef.current || savingRef.current || documentLoading) return;
+    if (!coId || !["Approved", "Invoiced"].includes(form.status)) {
+      toast.error("Approve this change order before creating an invoice.");
+      return;
+    }
+    if (hasUnsavedChanges()) {
+      toast.error("Save your changes before converting to an invoice.");
+      return;
+    }
+    convertingRef.current = true;
+    setConverting(true);
+    const loadingToast = toast.loading("Creating draft invoice...");
+    try {
+      const invoice = await convertChangeOrderToInvoice({ changeOrderId: coId });
+      for (const queryKey of [["invoices"], ["change-order", coId], ["change_order", coId], ["change_orders"], ["change-orders"]]) {
+        await queryClient.invalidateQueries({ queryKey });
+      }
+      toast.success(invoice.reused ? "Opening the existing invoice." : "Draft invoice created.", { id: loadingToast });
+      navigate(`/InvoiceBuilder?id=${invoice.id}`);
+    } catch (error) {
+      toast.error(`Could not create the invoice: ${error.message || "Please try again."}`, { id: loadingToast });
+    } finally {
+      convertingRef.current = false;
+      setConverting(false);
+    }
+  };
+
   // ⚡ Universal Actions Menu
   const renderActionsMenu = (position = "top", isMobileFull = false) => {
     return (
@@ -731,13 +762,14 @@ export default function ChangeOrderBuilder() {
             </button>
             
             <button 
-              onClick={() => { 
-                setActionsMenuOpen(false); 
-                toast.info("Invoice conversion for Change Orders coming soon!"); 
-              }} 
-              className="w-full text-left px-3 py-2 text-sm font-medium text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100/50 flex items-center transition-colors"
+              disabled={saving || converting || documentLoading || !["Approved", "Invoiced"].includes(form.status)}
+              onClick={() => {
+                setActionsMenuOpen(false);
+                handleConvertToInvoice();
+              }}
+              className="w-full text-left px-3 py-2 text-sm font-medium text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100/50 flex items-center transition-colors disabled:opacity-50"
             >
-              <Zap className="h-4 w-4 mr-3 text-indigo-500" /> Convert to Invoice...
+              <Zap className="h-4 w-4 mr-3 text-indigo-500" /> {converting ? "Creating Invoice..." : form.status === "Invoiced" ? "Open Invoice" : "Convert to Invoice..."}
             </button>
           </div>
         )}
@@ -750,7 +782,7 @@ export default function ChangeOrderBuilder() {
       <UnsavedChangesGuard
         isDirty={isDirty}
         hasUnsavedChanges={hasUnsavedChanges}
-        saving={saving || uploadingPhoto}
+        saving={saving || uploadingPhoto || converting}
         documentName="change order"
         onSave={async () => {
           const revision = getRevision();
@@ -767,7 +799,7 @@ export default function ChangeOrderBuilder() {
           </div>
         </div>
       ) : documentLoading && <p role="status" className="mx-auto mb-4 max-w-4xl text-sm text-slate-600">Loading change order…</p>}
-      <div className="max-w-4xl mx-auto" inert={documentLoading ? "" : undefined} aria-busy={documentLoading}>
+      <div className="max-w-4xl mx-auto" inert={documentLoading || converting ? "" : undefined} aria-busy={documentLoading || converting}>
         
         <button 
           onClick={() => handleSafeNavigate(-1)} 
@@ -1035,3 +1067,4 @@ export default function ChangeOrderBuilder() {
     </div>
   );
 }
+
