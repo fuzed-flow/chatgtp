@@ -1,5 +1,6 @@
 import { notifyDocumentActivity } from '@/lib/documentActivity';
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
+import { convertChangeOrderToInvoice } from "@/lib/changeOrderInvoiceConversion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/api/supabaseClient"; 
 import { Download, CheckCircle, Building2, Calendar, MapPin, GripVertical, Receipt, Zap, MessageSquare, FileText, ArrowLeft } from "lucide-react";
@@ -21,6 +22,7 @@ export default function ChangeOrderView() {
   
   const [convertDialogOpen, setConvertDialogOpen] = useState(false);
   const [converting, setConverting] = useState(false);
+  const convertingRef = useRef(false);
   const [changesDialogOpen, setChangesDialogOpen] = useState(false);
   const [changesMessage, setChangesMessage] = useState("");
   const [submittingChanges, setSubmittingChanges] = useState(false);
@@ -138,55 +140,24 @@ export default function ChangeOrderView() {
     onSuccess: () => queryClient.invalidateQueries(["change_order_items", changeOrderId]),
   });
 
-  const convertToInvoice = async () => {
-    if (!changeOrder || !company) return;
-    const invoiceNumber = `${company.invoice_number_prefix || "INV-"}${company.next_invoice_number || Date.now().toString().slice(-4)}`;
-    
-    const { data: invoiceRef, error: invoiceError } = await supabase.from("invoices").insert([{
-      company_id: changeOrder.company_id, client_id: changeOrder.client_id, project_id: changeOrder.project_id,
-      change_order_id: changeOrder.id, invoice_number: invoiceNumber, status: "Draft",
-      issue_date: new Date().toISOString().split("T")[0], subtotal: safeNum(dynamicSubtotal),
-      tax: safeNum(dynamicTotalTax), total: safeNum(dynamicTotal), balance_due: safeNum(dynamicTotal),
-      deposit_amount: 0, has_payment_schedule: false
-    }]).select().single();
-
-    if (invoiceError) throw invoiceError;
-
-    await supabase.from("companies").update({ next_invoice_number: safeNum(company.next_invoice_number) + 1 }).eq("id", company.id);
-
-    const invoicePhasesMap = {};
-    for (const phase of phases) {
-      if (!isPhaseIncluded(phase)) continue;
-      const { data: newPhase } = await supabase.from("invoice_phases").insert([{
-        company_id: changeOrder.company_id, invoice_id: invoiceRef.id, phase_name: phase.phase_name,
-        scope_of_work: phase.scope_of_work || "", sort_order: phase.sort_order || 0,
-      }]).select().single();
-      if (newPhase) invoicePhasesMap[phase.id] = newPhase.id;
-    }
-
-    const finalItems = items.filter(item => isItemIncluded(item) && invoicePhasesMap[item.phase_id]);
-    if (finalItems.length > 0) {
-      const itemsToInsert = finalItems.map((item) => ({
-        company_id: changeOrder.company_id, invoice_id: invoiceRef.id, phase_id: invoicePhasesMap[item.phase_id] || null,
-        name: item.name, description: item.description || "", quantity: safeNum(item.quantity) || 1, unit: item.unit || "ea",
-        unit_price: safeNum(item.unit_price) || 0, taxable: Boolean(item.taxable), line_total: safeNum(item.quantity) * safeNum(item.unit_price),
-      }));
-      await supabase.from("invoice_line_items").insert(itemsToInsert);
-    }
-
-    await supabase.from("change_orders").update({ status: "Invoiced" }).eq("id", changeOrder.id);
-    return invoiceRef;
-  };
-
   const handleConvert = async () => {
+    if (convertingRef.current || !changeOrder?.id) return;
+    convertingRef.current = true;
     setConverting(true);
-    const loadingToast = toast.loading("Converting Change Order into an Invoice...");
+    const loadingToast = toast.loading("Creating draft invoice...");
     try {
-      const invoice = await convertToInvoice();
-      toast.success("Successfully converted to Invoice!", { id: loadingToast });
+      const invoice = await convertChangeOrderToInvoice({ changeOrderId: changeOrder.id });
+      for (const queryKey of [["invoices"], ["change-order", changeOrder.id], ["change_order", changeOrder.id], ["change_orders"], ["change-orders"]]) {
+        await queryClient.invalidateQueries({ queryKey });
+      }
+      toast.success(invoice.reused ? "Opening the existing invoice." : "Draft invoice created.", { id: loadingToast });
       window.location.href = `/InvoiceBuilder?id=${invoice.id}`;
-    } catch (error) { toast.error(`Failed to convert: ${error.message}`, { id: loadingToast }); } finally {
-      setConverting(false); setConvertDialogOpen(false);
+    } catch (error) {
+      toast.error(`Could not create the invoice: ${error.message || "Please try again."}`, { id: loadingToast });
+    } finally {
+      convertingRef.current = false;
+      setConverting(false);
+      setConvertDialogOpen(false);
     }
   };
 
@@ -613,9 +584,9 @@ export default function ChangeOrderView() {
           )}
 
           {/* Internal Convert button only available after approval */}
-          {(changeOrder.status === "Approved" || changeOrder.status === "Sent") && (
-            <Button onClick={() => setConvertDialogOpen(true)} className="bg-slate-900 hover:bg-slate-800 text-white shadow-lg font-bold h-11">
-              <Zap className="h-4 w-4 mr-2 text-yellow-400" /> Convert to Invoice
+          {(changeOrder.status === "Approved" || changeOrder.status === "Invoiced") && (
+            <Button onClick={() => changeOrder.status === "Invoiced" ? handleConvert() : setConvertDialogOpen(true)} disabled={converting} className="bg-slate-900 hover:bg-slate-800 text-white shadow-lg font-bold h-11">
+              <Zap className="h-4 w-4 mr-2 text-yellow-400" /> {changeOrder.status === "Invoiced" ? "Open Invoice" : "Convert to Invoice"}
             </Button>
           )}
         </div>
