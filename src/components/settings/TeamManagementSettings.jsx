@@ -126,8 +126,11 @@ export default function TeamManagementSettings() {
 
   const deleteActiveUserMutation = useMutation({
     mutationFn: async (user) => {
-      const { data, error } = await supabase.functions.invoke('delete-user', { body: { userId: user.id, email: user.email } });
-      if (error) throw error;
+      const { data, error } = await supabase.functions.invoke('delete-user', { body: { userId: user.id } });
+      if (error) {
+        const payload = await error.context?.json?.().catch(() => null);
+        throw new Error(payload?.error || 'Permanent deletion failed. Please try again.');
+      }
       return data;
     },
     onSuccess: () => {
@@ -135,7 +138,7 @@ export default function TeamManagementSettings() {
       queryClient.invalidateQueries({ queryKey: ['team_invites', company.id] });
       toast.success('Team member permanently deleted.');
     },
-    onError: (error) => toast.error(`Failed to delete user: ${error.message}`)
+    onError: (error) => toast.error(error.message)
   });
 
   const updateUserMutation = useMutation({
