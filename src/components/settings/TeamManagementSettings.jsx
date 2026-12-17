@@ -34,7 +34,7 @@ export default function TeamManagementSettings() {
   const [editForm, setEditForm] = useState({ phone: '', role: 'employee', hourly_rate: 0, is_active: true });
 
   // --- QUERIES ---
-  // 1. Fetch Active Team Members (from profiles)
+  // 1. Fetch current team members, including inactive accounts that can be reactivated.
   const { data: team = [], isLoading: teamLoading } = useQuery({
     queryKey: ['team', company?.id],
     enabled: !!company?.id,
@@ -46,7 +46,7 @@ export default function TeamManagementSettings() {
         .order('full_name', { ascending: true });
       
       if (error) throw error;
-      return data || [];
+      return (data || []).filter(member => !member.removed_from_team_at);
     }
   });
 
@@ -129,14 +129,15 @@ export default function TeamManagementSettings() {
       const { data, error } = await supabase.functions.invoke('delete-user', { body: { userId: user.id } });
       if (error) {
         const payload = await error.context?.json?.().catch(() => null);
-        throw new Error(payload?.error || 'Permanent deletion failed. Please try again.');
+        throw new Error(payload?.error || 'Could not remove this team member. Please try again.');
       }
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (data, user) => {
+      queryClient.setQueryData(['team', company.id], team => team?.filter(member => member.id !== user.id));
       queryClient.invalidateQueries({ queryKey: ['team', company.id] });
       queryClient.invalidateQueries({ queryKey: ['team_invites', company.id] });
-      toast.success('Team member permanently deleted.');
+      toast.success(data?.historyPreserved ? 'Team member removed. Linked work history was kept.' : 'Team member removed.');
     },
     onError: (error) => toast.error(error.message)
   });
@@ -388,13 +389,13 @@ export default function TeamManagementSettings() {
                         variant="ghost" 
                         size="icon" 
                         onClick={() => {
-                          if (window.confirm(`Are you sure you want to permanently delete ${user.full_name}? This will remove their login access completely.`)) {
+                          if (window.confirm(`Remove ${user.full_name} from the team? Their sign-in will be permanently removed. Work records that require their profile will be preserved.`)) {
                             deleteActiveUserMutation.mutate(user);
                           }
                         }}
                         disabled={deleteActiveUserMutation.isPending}
                         className="text-red-400 hover:text-red-600 hover:bg-red-50 shrink-0"
-                        title="Delete User"
+                        title="Remove Team Member"
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>

@@ -4,7 +4,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Users, Mail, Shield, Trash2, Plus, AlertCircle } from "lucide-react";
+import { Users, Mail, Shield, Trash2, AlertCircle } from "lucide-react";
 import { toast } from "sonner"; // Assuming you use Sonner for toasts!
 
 export default function TeamSettings() {
@@ -20,7 +20,8 @@ export default function TeamSettings() {
     enabled: !!companyId,
     queryFn: async () => {
       const { data, error } = await supabase.from("profiles").select("*").eq("company_id", companyId);
-      if (error) throw error; return data;
+      if (error) throw error;
+      return (data || []).filter(member => !member.removed_from_team_at);
     }
   });
 
