@@ -35,7 +35,7 @@ test('team removal clears access and assignments while preserving required autho
     import.meta.url,
   ), 'utf8'));
   await db.exec(await readFile(new URL(
-    '../../supabase/migrations/20261217213300_preserve_history_on_team_member_removal.sql',
+    '../../supabase/migrations/20261217235556_preserve_history_on_team_member_removal.sql',
     import.meta.url,
   ), 'utf8'));
   await db.exec(`
